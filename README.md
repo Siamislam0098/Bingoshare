@@ -1,4 +1,7 @@
-# BingoShare
+<div align="center">
+  <img src="electron/assets/tray.png" width="64" height="64" alt="BingoShare logo" />
+  <h1>BingoShare</h1>
+</div>
 
 BingoShare is a Windows utility that lets you share any file directly from File Explorer. Right-click a file, choose how long the link should stay active, and a shareable Google Drive link is generated and copied to your clipboard automatically.
 
