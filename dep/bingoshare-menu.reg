@@ -1,0 +1,32 @@
+Windows Registry Editor Version 5.00
+
+[-HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare]
+[-HKEY_CURRENT_USER\Software\Classes\SystemFileAssociations\.zip\shell\BingoShare]
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare]
+"MUIVerb"="Share with bingoshare"
+"SubCommands"=""
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\01_5m]
+"MUIVerb"="5 minutes"
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\01_5m\command]
+@="wscript.exe \"D:\\Fun Projects\\bingoshare\\launch.vbs\" \"%1\" \"5m\""
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\02_10m]
+"MUIVerb"="10 minutes"
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\02_10m\command]
+@="wscript.exe \"D:\\Fun Projects\\bingoshare\\launch.vbs\" \"%1\" \"10m\""
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\03_1h]
+"MUIVerb"="1 hour"
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\03_1h\command]
+@="wscript.exe \"D:\\Fun Projects\\bingoshare\\launch.vbs\" \"%1\" \"1h\""
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\04_never]
+"MUIVerb"="Never"
+
+[HKEY_CURRENT_USER\Software\Classes\*\shell\BingoShare\shell\04_never\command]
+@="wscript.exe \"D:\\Fun Projects\\bingoshare\\launch.vbs\" \"%1\" \"never\""

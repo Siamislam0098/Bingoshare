@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>BingoShare Dashboard</title>
+<link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-mark" src="assets/tray.png" alt="BingoShare" />
+        <div class="brand-name">BingoShare</div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item interactive active" data-tab="history">
+          <span class="roll"><span>History</span><span aria-hidden="true">History</span></span>
+        </button>
+        <button class="nav-item interactive" data-tab="settings">
+          <span class="roll"><span>Settings</span><span aria-hidden="true">Settings</span></span>
+        </button>
+      </nav>
+      <div class="nav-indicator" id="navIndicator"></div>
+
+      <div class="account-card" id="accountCard">
+        <div class="avatar-wrap">
+          <img id="accountAvatar" class="avatar" src="" alt="" />
+          <div id="accountDotBadge" class="dot-badge off"></div>
+        </div>
+        <div class="account-text">
+          <div id="accountName" class="account-name">Checking...</div>
+          <div id="accountEmail" class="account-email"></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="content">
+
+      <section id="tab-history" class="tab-panel active">
+        <div class="panel-head">
+          <h1>Share history</h1>
+          <span class="muted" id="historyCount"></span>
+        </div>
+        <div id="historyList" class="history-list">
+          <div class="empty muted">Loading...</div>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="tab-panel">
+        <div class="panel-head">
+          <h1>Settings</h1>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-title">General</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Default expiry</div>
+              <div class="setting-sub muted">Used when you don't pick one from the right-click menu</div>
+            </div>
+            <select id="defaultExpiry" class="interactive">
+              <option value="5m">5 minutes</option>
+              <option value="10m">10 minutes</option>
+              <option value="30m">30 minutes</option>
+              <option value="1h">1 hour</option>
+              <option value="1d">1 day</option>
+              <option value="7d">7 days</option>
+              <option value="never">Never</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Start with Windows</div>
+              <div class="setting-sub muted">BingoShare stays ready in the background</div>
+            </div>
+            <button id="autostartToggle" class="switch interactive" role="switch" aria-checked="false">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-title">Account</div>
+          <div class="setting-row no-border">
+            <div>
+              <div class="setting-label" id="settingsAccountLabel">Checking...</div>
+              <div class="setting-sub muted" id="settingsAccountEmail"></div>
+            </div>
+            <button id="signOutBtn" class="btn-outline interactive">Sign out</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div id="modalOverlay" class="modal-overlay">
+    <div class="modal">
+      <div id="modalTitle" class="modal-title">Remove file</div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalActions" class="modal-actions"></div>
+      <button id="modalCancel" class="modal-cancel interactive">Cancel</button>
+    </div>
+  </div>
+
+<script src="dashboard-renderer.js"></script>
+</body>
+</html>

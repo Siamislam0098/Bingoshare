@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>BingoShare</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    background: #0e0e11;
+    color: #f4f4f8;
+    padding: 16px;
+    user-select: none;
+  }
+  .panel {
+    background: #18181d;
+    border: 1px solid #30303a;
+    border-radius: 6px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #fileName { font-weight: 600; font-size: 14px; }
+  #metaLine { color: #94a3b8; font-size: 12.5px; margin-top: 4px; }
+  #expiryBadge {
+    background: #2d1b12;
+    color: #fb923c;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 4px;
+  }
+  #barOuter {
+    margin-top: 14px;
+    height: 28px;
+    background: #131317;
+    border: 1px solid #30303a;
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  #barFill {
+    height: 100%;
+    width: 0%;
+    background: #ea580c;
+    transition: width 0.15s linear, background-color 0.3s;
+  }
+  #barText {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  #speedLine {
+    margin-top: 10px;
+    font-family: Consolas, monospace;
+    font-size: 12.5px;
+    color: #94a3b8;
+  }
+  .linkRow {
+    margin-top: 14px;
+    display: flex;
+    gap: 8px;
+  }
+  #linkBox {
+    flex: 1;
+    background: #131317;
+    border: 1px solid #30303a;
+    border-radius: 4px;
+    color: #94a3b8;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #copyBtn {
+    background: #18181d;
+    border: 1px solid #30303a;
+    color: #f4f4f8;
+    border-radius: 4px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+  #copyBtn:disabled { opacity: 0.5; cursor: default; }
+  #copyBtn.copied { background: #143f27; color: #86efac; border-color: #143f27; }
+  #statusLine {
+    margin-top: 12px;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+</style>
+</head>
+<body>
+  <div class="panel">
+    <div>
+      <div id="fileName">Loading...</div>
+      <div id="metaLine">Starting up...</div>
+    </div>
+    <div id="expiryBadge">--</div>
+  </div>
+
+  <div id="barOuter">
+    <div id="barFill"></div>
+    <div id="barText">0.0%</div>
+  </div>
+
+  <div id="speedLine">Speed: -- MB/s | ETA: --:-- | Uploaded: --</div>
+
+  <div class="linkRow">
+    <div id="linkBox">Generating share link...</div>
+    <button id="copyBtn" disabled>Copy link</button>
+  </div>
+
+  <div id="statusLine">Waiting...</div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

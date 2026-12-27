@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-electron/
+runtime/
+*.log
+token.json
+shares.json
+account.json
+settings.json
+**/client_secret.json
+test.zip
