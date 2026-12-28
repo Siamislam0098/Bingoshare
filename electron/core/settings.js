@@ -11,6 +11,11 @@ const SETTINGS_PATH = path.join(DATA_DIR, 'settings.json');
 const DEFAULTS = {
   defaultExpiry: '1h',
   autostart: true,
+  // Email of the Google account currently in use. null = signed out /
+  // no account selected yet. Added for multi-account support — existing
+  // single-account installs get migrated into this automatically by
+  // auth.js/account.js the first time they run after updating.
+  activeAccount: null,
 };
 
 function getSettings() {

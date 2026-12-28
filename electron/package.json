@@ -25,7 +25,8 @@
       "!node_modules/electron-builder/**/*"
     ],
     "win": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "assets/icon.ico"
     }
   }
 }

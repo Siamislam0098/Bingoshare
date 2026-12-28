@@ -34,6 +34,14 @@
           <div id="accountEmail" class="account-email"></div>
         </div>
       </div>
+
+      <div class="account-switcher-wrap" id="accountSwitcherWrap" style="display:none;">
+        <select id="accountSwitcher" class="interactive"></select>
+      </div>
+
+      <button id="signInSidebarBtn" class="btn-outline interactive" style="display:none;">
+        Sign in with Google
+      </button>
     </aside>
 
     <main class="content">
@@ -90,7 +98,13 @@
               <div class="setting-label" id="settingsAccountLabel">Checking...</div>
               <div class="setting-sub muted" id="settingsAccountEmail"></div>
             </div>
-            <button id="signOutBtn" class="btn-outline interactive">Sign out</button>
+            <div class="account-actions">
+              <button id="addAccountBtn" class="btn-outline interactive">Add account</button>
+              <button id="signOutBtn" class="btn-outline interactive">Sign out</button>
+              <button id="signInBtn" class="btn-outline interactive" style="display:none;">
+                Sign in with Google
+              </button>
+            </div>
           </div>
         </div>
       </section>

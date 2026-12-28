@@ -64,7 +64,7 @@ html, body {
 .nav-item {
   background: none; border: none; color: var(--muted);
   text-align: left; padding: 9px 10px; border-radius: 6px;
-  font-size: 13px; font-weight: 500; 
+  font-size: 13px; font-weight: 500;
   position: relative;
 }
 .nav-item.active { color: var(--text); }
@@ -103,6 +103,15 @@ html, body {
 .account-text { overflow: hidden; }
 .account-status { font-size: 12px; font-weight: 600; }
 .account-email { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Account switcher + sidebar sign-in button */
+.account-switcher-wrap { margin-top: 8px; }
+.account-switcher-wrap select {
+  width: 100%; font-size: 11.5px; padding: 7px 28px 7px 10px;
+}
+#signInSidebarBtn {
+  margin-top: 8px; width: 100%; text-align: center;
+}
 
 /* --- Content --- */
 .content { flex: 1; padding: 26px 30px; overflow-y: auto; }
@@ -143,7 +152,7 @@ html, body {
 /* Copy button -> to-sent */
 .copy-btn {
   background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
-  border-radius: 5px; padding: 6px 12px; font-size: 11.5px; 
+  border-radius: 5px; padding: 6px 12px; font-size: 11.5px;
   display: flex; align-items: center; gap: 6px; transition: background 0.2s, border-color 0.2s;
 }
 .copy-btn .check {
@@ -182,6 +191,8 @@ html, body {
 }
 .setting-label { font-size: 13.5px; font-weight: 500; }
 .setting-sub { margin-top: 2px; }
+
+.account-actions { display: flex; align-items: center; gap: 8px; }
 
 select {
   appearance: none;
@@ -244,7 +255,7 @@ select:focus {
 
 /* Plus-to-cross + square fill */
 .advanced-toggle {
-  display: flex; align-items: center; gap: 8px; padding: 14px 0; 
+  display: flex; align-items: center; gap: 8px; padding: 14px 0;
   font-size: 13px; font-weight: 500; color: var(--muted);
 }
 .plus-cross { position: relative; width: 14px; height: 14px; }
@@ -261,7 +272,7 @@ select:focus {
 
 .btn-outline {
   background: transparent; border: 1px solid var(--border); color: var(--text);
-  padding: 8px 16px; border-radius: 6px; font-size: 12.5px; 
+  padding: 8px 16px; border-radius: 6px; font-size: 12.5px;
   position: relative; overflow: hidden; z-index: 0;
 }
 .btn-outline::before {
@@ -271,6 +282,8 @@ select:focus {
 }
 .btn-outline:hover { color: #1a0e05; border-color: var(--accent); }
 .btn-outline:hover::before { transform: scaleX(1); }
+.btn-outline:disabled { opacity: 0.6; cursor: default; }
+.btn-outline:disabled::before { transform: scaleX(0); }
 
 /* Sidebar avatar */
 .avatar-wrap { position: relative; flex-shrink: 0; }

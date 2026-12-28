@@ -1,7 +1,16 @@
+// CLI/cleanup-script copy of upload.js. Kept functionally aligned with
+// electron/core/upload.js. Reads/writes shares.json from the SAME location
+// the GUI uses (%LOCALAPPDATA%\BingoShare), not a path relative to this
+// script — they were previously pointed at two different files, which is
+// why the scheduled cleanup task could never see (or expire) anything
+// created via the right-click GUI flow.
+
 const fs = require('fs');
 const path = require('path');
 const { google } = require('googleapis');
 const { authorize } = require('./auth');
+const { makeError } = require('./errors');
+const { logError } = require('./errorLog');
 
 const EXPIRY_MS = {
   '5m': 5 * 60 * 1000,
@@ -20,19 +29,78 @@ const MIME_TYPES = {
   '.gz': 'application/gzip',
 };
 
-const SHARES_PATH = path.join(__dirname, '..', 'shares.json');
+const DATA_DIR = path.join(process.env.LOCALAPPDATA || __dirname, 'BingoShare');
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+const SHARES_PATH = path.join(DATA_DIR, 'shares.json');
 
 function readShares() {
   if (!fs.existsSync(SHARES_PATH)) {
     return [];
   }
-  return JSON.parse(fs.readFileSync(SHARES_PATH, 'utf8'));
+  try {
+    return JSON.parse(fs.readFileSync(SHARES_PATH, 'utf8'));
+  } catch (e) {
+    const err = makeError('BGS301', e.message);
+    logError(err, 'upload.js:readShares');
+    return [];
+  }
+}
+
+function writeShares(list) {
+  try {
+    fs.writeFileSync(SHARES_PATH, JSON.stringify(list, null, 2));
+  } catch (e) {
+    const err = makeError('BGS206', e.message);
+    logError(err, 'upload.js:writeShares');
+    throw err;
+  }
 }
 
 function recordShare(entry) {
   const list = readShares();
   list.push(entry);
-  fs.writeFileSync(SHARES_PATH, JSON.stringify(list, null, 2));
+  writeShares(list);
+}
+
+async function revokeAccess(fileId) {
+  const auth = await authorize();
+  const drive = google.drive({ version: 'v3', auth });
+  try {
+    const perms = await drive.permissions.list({ fileId, fields: 'permissions(id,type)' });
+    const anyone = (perms.data.permissions || []).find((p) => p.type === 'anyone');
+    if (anyone) {
+      await drive.permissions.delete({ fileId, permissionId: anyone.id });
+    }
+  } catch (e) {
+    if (e.code === 404) {
+      logError(makeError('BGS303', e.message), 'upload.js:revokeAccess');
+      return;
+    }
+    const err = makeError('BGS302', e.message);
+    logError(err, 'upload.js:revokeAccess');
+    throw err;
+  }
+}
+
+async function restoreAccess(fileId) {
+  const auth = await authorize();
+  const drive = google.drive({ version: 'v3', auth });
+  try {
+    const perms = await drive.permissions.list({ fileId, fields: 'permissions(id,type)' });
+    const hasAnyone = (perms.data.permissions || []).some((p) => p.type === 'anyone');
+    if (!hasAnyone) {
+      await drive.permissions.create({
+        fileId,
+        requestBody: { role: 'reader', type: 'anyone' },
+      });
+    }
+  } catch (e) {
+    const err = makeError('BGS205', e.message);
+    logError(err, 'upload.js:restoreAccess');
+    throw err;
+  }
 }
 
 function getMimeType(filePath) {
@@ -130,6 +198,9 @@ function createProgressStream(filePath, totalBytes, onProgress) {
       process.stdout.write('\n');
     }
   });
+  stream.on('error', (e) => {
+    logError(makeError('BGS202', e.message), 'upload.js:createProgressStream');
+  });
 
   return stream;
 }
@@ -140,27 +211,51 @@ async function uploadFile(filePath, expiry = '1h', onProgress = null) {
   const resolvedPath = path.resolve(filePath);
 
   if (!fs.existsSync(resolvedPath)) {
-    throw new Error(`File not found: ${resolvedPath}`);
+    const err = makeError('BGS201', resolvedPath);
+    logError(err, 'upload.js:uploadFile:fileCheck');
+    throw err;
   }
 
-  const { size: totalBytes } = fs.statSync(resolvedPath);
+  let totalBytes;
+  try {
+    ({ size: totalBytes } = fs.statSync(resolvedPath));
+  } catch (e) {
+    const err = makeError('BGS202', e.message);
+    logError(err, 'upload.js:uploadFile:stat');
+    throw err;
+  }
+
   const mediaStream = createProgressStream(resolvedPath, totalBytes, onProgress);
 
-  const created = await drive.files.create({
-    requestBody: { name: path.basename(resolvedPath) },
-    media: {
-      mimeType: getMimeType(resolvedPath),
-      body: mediaStream,
-    },
-    fields: 'id, name, webViewLink, webContentLink',
-  });
+  let created;
+  try {
+    created = await drive.files.create({
+      requestBody: { name: path.basename(resolvedPath) },
+      media: {
+        mimeType: getMimeType(resolvedPath),
+        body: mediaStream,
+      },
+      fields: 'id, name, webViewLink, webContentLink',
+    });
+  } catch (e) {
+    const quotaExceeded = e.code === 403 && /quota/i.test(e.message || '');
+    const err = quotaExceeded ? makeError('BGS204', e.message) : makeError('BGS203', e.message);
+    logError(err, 'upload.js:uploadFile:filesCreate');
+    throw err;
+  }
 
   const fileId = created.data.id;
 
-  await drive.permissions.create({
-    fileId,
-    requestBody: { role: 'reader', type: 'anyone' },
-  });
+  try {
+    await drive.permissions.create({
+      fileId,
+      requestBody: { role: 'reader', type: 'anyone' },
+    });
+  } catch (e) {
+    const err = makeError('BGS205', e.message);
+    logError(err, 'upload.js:uploadFile:permissionsCreate');
+    throw err;
+  }
 
   const expiresAt =
     expiry === 'never'
@@ -168,9 +263,9 @@ async function uploadFile(filePath, expiry = '1h', onProgress = null) {
       : (() => {
           const delta = EXPIRY_MS[expiry];
           if (!delta) {
-            throw new Error(
-              `Unsupported expiry "${expiry}". Use 5m, 10m, 30m, 1h, 1d, 7d, or never.`
-            );
+            const err = makeError('BGS403', `Unsupported expiry "${expiry}"`);
+            logError(err, 'upload.js:uploadFile:expiryLookup');
+            throw err;
           }
           return new Date(Date.now() + delta).toISOString();
         })();
@@ -188,4 +283,4 @@ async function uploadFile(filePath, expiry = '1h', onProgress = null) {
   return entry;
 }
 
-module.exports = { uploadFile, readShares, SHARES_PATH };
+module.exports = { uploadFile, readShares, writeShares, revokeAccess, restoreAccess, SHARES_PATH };

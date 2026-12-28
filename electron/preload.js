@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('bingoshare', {
   // shared
   copyLink: (text) => ipcRenderer.invoke('copy-link', text),
   removeShare: (payload) => ipcRenderer.invoke('remove-share', payload),
-extendShare: (payload) => ipcRenderer.invoke('extend-share', payload),
+  extendShare: (payload) => ipcRenderer.invoke('extend-share', payload),
 
   // dashboard channels
   getAccount: () => ipcRenderer.invoke('get-account'),
@@ -18,4 +18,10 @@ extendShare: (payload) => ipcRenderer.invoke('extend-share', payload),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: (partial) => ipcRenderer.invoke('save-settings', partial),
   signOut: () => ipcRenderer.invoke('sign-out'),
+
+  // multi-account channels
+  listAccounts: () => ipcRenderer.invoke('list-accounts'),
+  startSignIn: () => ipcRenderer.invoke('start-signin'),
+  switchAccount: (email) => ipcRenderer.invoke('switch-account', email),
+  removeAccount: (email) => ipcRenderer.invoke('remove-account', email),
 });

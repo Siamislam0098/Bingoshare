@@ -4,6 +4,7 @@
 
 [Setup]
 AppId={{B1E6F5A2-9C3D-4E1A-8F2B-BINGOSHARE01}}
+SetupIconFile=electron\assets\icon.ico
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -19,6 +20,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 UsePreviousAppDir=yes
 DirExistsWarning=no
 
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\app\BingoShare.exe"
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
@@ -29,6 +33,7 @@ Source: "node_modules\*"; DestDir: "{app}\node_modules"; Flags: recursesubdirs i
 Source: "runtime\*"; DestDir: "{app}\runtime"; Flags: recursesubdirs ignoreversion
 Source: "credentials\client_secret.json"; DestDir: "{app}\credentials"; Flags: ignoreversion
 Source: "run-cleanup.bat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "run-cleanup.vbs"; DestDir: "{app}"; Flags: ignoreversion
 
 ; Packaged Electron GUI app (replaces progress-gui.ps1 + runtime node for the GUI)
 Source: "dist-electron\win-unpacked\*"; DestDir: "{app}\app"; Flags: recursesubdirs ignoreversion
@@ -58,7 +63,7 @@ begin
 end;
 
 [Run]
-Filename: "schtasks.exe"; Parameters: "/Create /SC MINUTE /MO 30 /TN ""BingoShareCleanup"" /TR ""\""{app}\run-cleanup.bat\"""" /F"; Flags: runhidden; StatusMsg: "Scheduling cleanup task..."
+Filename: "schtasks.exe"; Parameters: "/Create /SC MINUTE /MO 30 /TN ""BingoShareCleanup"" /TR ""wscript.exe \""{app}\run-cleanup.vbs\"""" /F"; Flags: runhidden; StatusMsg: "Scheduling cleanup task..."
 
 Filename: "reg.exe"; Parameters: "add ""HKCU\Software\Classes\*\shell\BingoShare"" /v MUIVerb /t REG_SZ /d ""Share with bingoshare"" /f"; Flags: runhidden
 Filename: "reg.exe"; Parameters: "add ""HKCU\Software\Classes\*\shell\BingoShare"" /v SubCommands /t REG_SZ /d """" /f"; Flags: runhidden
@@ -79,3 +84,7 @@ Filename: "{app}\app\BingoShare.exe"; Flags: nowait postinstall skipifsilent; De
 [UninstallRun]
 Filename: "schtasks.exe"; Parameters: "/Delete /TN ""BingoShareCleanup"" /F"; Flags: runhidden; RunOnceId: "DelCleanupTask"
 Filename: "reg.exe"; Parameters: "delete ""HKCU\Software\Classes\*\shell\BingoShare"" /f"; Flags: runhidden; RunOnceId: "DelContextMenu"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"
+Type: filesandordirs; Name: "{localappdata}\BingoShare"

@@ -196,6 +196,27 @@ function tickCountdowns() {
 }
 
 // ---------- Account + Settings ----------
+
+let signInBusy = false;
+
+async function runSignIn(button, fallbackLabel) {
+  if (signInBusy) return;
+  signInBusy = true;
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Signing in...';
+
+  const result = await window.bingoshare.startSignIn();
+
+  button.disabled = false;
+  button.textContent = fallbackLabel || originalText;
+  signInBusy = false;
+
+  if (result.ok) {
+    loadAll();
+  }
+}
+
 async function loadAll() {
   const account = await window.bingoshare.getAccount();
   const avatar = document.getElementById('accountAvatar');
@@ -219,7 +240,48 @@ async function loadAll() {
     emailEl.textContent = '';
     avatar.style.visibility = 'hidden';
     settingsLabel.textContent = 'Not signed in';
-    settingsEmail.textContent = 'Sign in by sharing a file for the first time';
+    settingsEmail.textContent = 'Sign in to start sharing files';
+  }
+
+  // Sidebar sign-in button / account switcher
+  const sidebarSignIn = document.getElementById('signInSidebarBtn');
+  const switcherWrap = document.getElementById('accountSwitcherWrap');
+  const switcherSelect = document.getElementById('accountSwitcher');
+  const accounts = await window.bingoshare.listAccounts();
+
+  if (!account.signedIn) {
+    sidebarSignIn.style.display = 'block';
+    switcherWrap.style.display = 'none';
+  } else {
+    sidebarSignIn.style.display = 'none';
+    if (accounts.length > 1) {
+      switcherWrap.style.display = 'block';
+      switcherSelect.innerHTML =
+        accounts
+          .map(
+            (a) =>
+              `<option value="${escapeHtml(a.email)}" ${a.active ? 'selected' : ''}>${escapeHtml(
+                a.name || a.email
+              )}</option>`
+          )
+          .join('') + '<option value="__add__">+ Add account</option>';
+    } else {
+      switcherWrap.style.display = 'none';
+    }
+  }
+
+  // Settings → Account card buttons
+  const addAccountBtn = document.getElementById('addAccountBtn');
+  const signOutBtn = document.getElementById('signOutBtn');
+  const signInBtn = document.getElementById('signInBtn');
+  if (account.signedIn) {
+    addAccountBtn.style.display = '';
+    signOutBtn.style.display = '';
+    signInBtn.style.display = 'none';
+  } else {
+    addAccountBtn.style.display = 'none';
+    signOutBtn.style.display = 'none';
+    signInBtn.style.display = '';
   }
 
   shares = await window.bingoshare.getShares();
@@ -246,6 +308,28 @@ document.getElementById('autostartToggle').addEventListener('click', () => {
 
 document.getElementById('signOutBtn').addEventListener('click', async () => {
   await window.bingoshare.signOut();
+  loadAll();
+});
+
+document.getElementById('signInSidebarBtn').addEventListener('click', (e) => {
+  runSignIn(e.currentTarget, 'Sign in with Google');
+});
+
+document.getElementById('signInBtn').addEventListener('click', (e) => {
+  runSignIn(e.currentTarget, 'Sign in with Google');
+});
+
+document.getElementById('addAccountBtn').addEventListener('click', (e) => {
+  runSignIn(e.currentTarget, 'Add account');
+});
+
+document.getElementById('accountSwitcher').addEventListener('change', async (e) => {
+  const value = e.target.value;
+  if (value === '__add__') {
+    await window.bingoshare.startSignIn();
+  } else {
+    await window.bingoshare.switchAccount(value);
+  }
   loadAll();
 });
 

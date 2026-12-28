@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const { google } = require('googleapis');
 const { authorize } = require('./auth');
+const { makeError } = require('./errors');
+const { logError } = require('./errorLog');
 
 const EXPIRY_MS = {
   '5m': 5 * 60 * 1000,
@@ -30,11 +32,23 @@ function readShares() {
   if (!fs.existsSync(SHARES_PATH)) {
     return [];
   }
-  return JSON.parse(fs.readFileSync(SHARES_PATH, 'utf8'));
+  try {
+    return JSON.parse(fs.readFileSync(SHARES_PATH, 'utf8'));
+  } catch (e) {
+    const err = makeError('BGS301', e.message);
+    logError(err, 'upload.js:readShares');
+    return [];
+  }
 }
 
 function writeShares(list) {
-  fs.writeFileSync(SHARES_PATH, JSON.stringify(list, null, 2));
+  try {
+    fs.writeFileSync(SHARES_PATH, JSON.stringify(list, null, 2));
+  } catch (e) {
+    const err = makeError('BGS206', e.message);
+    logError(err, 'upload.js:writeShares');
+    throw err;
+  }
 }
 
 function recordShare(entry) {
@@ -57,10 +71,72 @@ function updateShareExpiry(fileId, duration) {
   return list;
 }
 
+// Revoke the public ("anyone") permission on a file without deleting the
+// file itself. Used to enforce expiry the instant it's due, instead of
+// waiting for the next scheduled cleanup run. After this, visiting the
+// link shows Google's own "you need access" page instead of downloading.
+async function revokeAccess(fileId) {
+  const auth = await authorize();
+  const drive = google.drive({ version: 'v3', auth });
+
+  try {
+    const perms = await drive.permissions.list({ fileId, fields: 'permissions(id,type)' });
+    const anyone = (perms.data.permissions || []).find((p) => p.type === 'anyone');
+    if (anyone) {
+      await drive.permissions.delete({ fileId, permissionId: anyone.id });
+    }
+  } catch (e) {
+    if (e.code === 404) {
+      // File already gone — nothing to revoke.
+      const err = makeError('BGS303', e.message);
+      logError(err, 'upload.js:revokeAccess');
+      return;
+    }
+    const err = makeError('BGS302', e.message);
+    logError(err, 'upload.js:revokeAccess');
+    throw err;
+  }
+}
+
+// Re-grant public ("anyone") read access if it was previously revoked.
+// Needed when a user extends an already-expired share's deadline — without
+// this, extending the expiry only pushes the timestamp forward but leaves
+// the file inaccessible, since revokeAccess already removed the permission.
+async function restoreAccess(fileId) {
+  const auth = await authorize();
+  const drive = google.drive({ version: 'v3', auth });
+
+  try {
+    const perms = await drive.permissions.list({ fileId, fields: 'permissions(id,type)' });
+    const hasAnyone = (perms.data.permissions || []).some((p) => p.type === 'anyone');
+    if (!hasAnyone) {
+      await drive.permissions.create({
+        fileId,
+        requestBody: { role: 'reader', type: 'anyone' },
+      });
+    }
+  } catch (e) {
+    const err = makeError('BGS205', e.message);
+    logError(err, 'upload.js:restoreAccess');
+    throw err;
+  }
+}
+
 async function deleteFromDrive(fileId) {
   const auth = await authorize();
   const drive = google.drive({ version: 'v3', auth });
-  await drive.files.delete({ fileId });
+  try {
+    await drive.files.delete({ fileId });
+  } catch (e) {
+    if (e.code === 404) {
+      const err = makeError('BGS303', e.message);
+      logError(err, 'upload.js:deleteFromDrive');
+      return; // already gone — treat as success
+    }
+    const err = makeError('BGS302', e.message);
+    logError(err, 'upload.js:deleteFromDrive');
+    throw err;
+  }
 }
 
 function getMimeType(filePath) {
@@ -158,6 +234,11 @@ function createProgressStream(filePath, totalBytes, onProgress) {
       process.stdout.write('\n');
     }
   });
+  stream.on('error', (e) => {
+    const err = makeError('BGS202', e.message);
+    logError(err, 'upload.js:createProgressStream');
+    stream.emit('bingoshare-error', err);
+  });
 
   return stream;
 }
@@ -177,7 +258,8 @@ async function uploadFile(filePath, expiry = '1h', onProgress = null, onStatus =
     if (typeof onStatus === 'function') {
       onStatus({ phase: 'signed-in', email: user.emailAddress });
     }
-  } catch (_) {
+  } catch (e) {
+    logError(makeError('BGS405', e.message), 'upload.js:uploadFile:about');
     if (typeof onStatus === 'function') {
       onStatus({ phase: 'signed-in', email: null });
     }
@@ -186,27 +268,54 @@ async function uploadFile(filePath, expiry = '1h', onProgress = null, onStatus =
   const resolvedPath = path.resolve(filePath);
 
   if (!fs.existsSync(resolvedPath)) {
-    throw new Error(`File not found: ${resolvedPath}`);
+    const err = makeError('BGS201', resolvedPath);
+    logError(err, 'upload.js:uploadFile:fileCheck');
+    throw err;
   }
 
-  const { size: totalBytes } = fs.statSync(resolvedPath);
+  let totalBytes;
+  try {
+    ({ size: totalBytes } = fs.statSync(resolvedPath));
+  } catch (e) {
+    const err = makeError('BGS202', e.message);
+    logError(err, 'upload.js:uploadFile:stat');
+    throw err;
+  }
+
   const mediaStream = createProgressStream(resolvedPath, totalBytes, onProgress);
 
-  const created = await drive.files.create({
-    requestBody: { name: path.basename(resolvedPath) },
-    media: {
-      mimeType: getMimeType(resolvedPath),
-      body: mediaStream,
-    },
-    fields: 'id, name, webViewLink, webContentLink',
-  });
+  let created;
+  try {
+    created = await drive.files.create({
+      requestBody: { name: path.basename(resolvedPath) },
+      media: {
+        mimeType: getMimeType(resolvedPath),
+        body: mediaStream,
+      },
+      fields: 'id, name, webViewLink, webContentLink',
+    });
+  } catch (e) {
+    const quotaExceeded =
+      e.code === 403 && /quota/i.test(e.message || '');
+    const err = quotaExceeded
+      ? makeError('BGS204', e.message)
+      : makeError('BGS203', e.message);
+    logError(err, 'upload.js:uploadFile:filesCreate');
+    throw err;
+  }
 
   const fileId = created.data.id;
 
-  await drive.permissions.create({
-    fileId,
-    requestBody: { role: 'reader', type: 'anyone' },
-  });
+  try {
+    await drive.permissions.create({
+      fileId,
+      requestBody: { role: 'reader', type: 'anyone' },
+    });
+  } catch (e) {
+    const err = makeError('BGS205', e.message);
+    logError(err, 'upload.js:uploadFile:permissionsCreate');
+    throw err;
+  }
 
   const expiresAt =
     expiry === 'never'
@@ -214,9 +323,9 @@ async function uploadFile(filePath, expiry = '1h', onProgress = null, onStatus =
       : (() => {
           const delta = EXPIRY_MS[expiry];
           if (!delta) {
-            throw new Error(
-              `Unsupported expiry "${expiry}". Use 5m, 10m, 30m, 1h, 1d, 7d, or never.`
-            );
+            const err = makeError('BGS403', `Unsupported expiry "${expiry}"`);
+            logError(err, 'upload.js:uploadFile:expiryLookup');
+            throw err;
           }
           return new Date(Date.now() + delta).toISOString();
         })();
@@ -241,5 +350,7 @@ module.exports = {
   removeShareEntry,
   updateShareExpiry,
   deleteFromDrive,
+  revokeAccess,
+  restoreAccess,
   SHARES_PATH,
 };
